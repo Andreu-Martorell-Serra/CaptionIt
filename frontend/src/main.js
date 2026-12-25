@@ -1,4 +1,9 @@
 const RAW_BASE = import.meta.env.BASE_URL || '/captionit/';
+import { initializeI18n, t } from './i18n.js';
+
+document.addEventListener('DOMContentLoaded', () => {
+    initializeI18n();
+});
 export const BASE = RAW_BASE.endsWith('/') ? RAW_BASE : `${RAW_BASE}/`;
 
 const API_OVERRIDE = import.meta.env.VITE_API_URL;
@@ -35,7 +40,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     try {
         response = await fetch(`${API_BASE}${path}`, options);
     } catch {
-        throw new ApiError(0, 'Unable to reach the server. Check your connection and try again.');
+        throw new ApiError(0, t('Unable to reach the server. Check your connection and try again.'));
     }
     if (response.status === 204) return null;
 

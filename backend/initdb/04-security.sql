@@ -1,47 +1,47 @@
-ALTER TABLE IF EXISTS users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS answers ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS votes ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS rooms ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS modalities ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS templates ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS parties ENABLE ROW LEVEL SECURITY;
+-- Seguretat per defecte: RLS activat a totes les taules i cap política per a
+-- PUBLIC/anon. Només el rol de l'aplicació (captionit_app) té polítiques i
+-- permisos DML mínims. Així, si algú concedís permisos a un altre rol per
+-- error, RLS continuaria negant-ho tot (default deny).
 
-CREATE OR REPLACE FUNCTION auth_uid() RETURNS int AS $$
-  SELECT nullif(current_setting('request.jwt.claims', true)::json->>'id', '')::int;
-$$ LANGUAGE sql STABLE;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
-DROP POLICY IF EXISTS user_ins ON users;
-CREATE POLICY user_ins ON users FOR INSERT WITH CHECK (true);
+ALTER TABLE rooms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE players ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE parties ENABLE ROW LEVEL SECURITY;
+ALTER TABLE modalities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rounds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE answers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE votes ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS user_sel ON users;
-CREATE POLICY user_sel ON users FOR SELECT USING (true);
+CREATE POLICY app_rooms ON rooms
+    FOR ALL TO captionit_app USING (true) WITH CHECK (true);
+CREATE POLICY app_players ON players
+    FOR ALL TO captionit_app USING (true) WITH CHECK (true);
+CREATE POLICY app_sessions ON sessions
+    FOR ALL TO captionit_app USING (true) WITH CHECK (true);
+CREATE POLICY app_parties ON parties
+    FOR ALL TO captionit_app USING (true) WITH CHECK (true);
+CREATE POLICY app_rounds ON rounds
+    FOR ALL TO captionit_app USING (true) WITH CHECK (true);
+CREATE POLICY app_answers ON answers
+    FOR ALL TO captionit_app USING (true) WITH CHECK (true);
+CREATE POLICY app_votes ON votes
+    FOR ALL TO captionit_app USING (true) WITH CHECK (true);
 
-DROP POLICY IF EXISTS user_upd ON users;
-CREATE POLICY user_upd ON users FOR UPDATE USING (true);
+-- Catàleg de només lectura.
+CREATE POLICY app_modalities_read ON modalities
+    FOR SELECT TO captionit_app USING (true);
+CREATE POLICY app_templates_read ON templates
+    FOR SELECT TO captionit_app USING (true);
 
-DROP POLICY IF EXISTS user_del ON users;
-CREATE POLICY user_del ON users FOR DELETE USING (true);
-
-DROP POLICY IF EXISTS room_all ON rooms;
-CREATE POLICY room_all ON rooms FOR ALL USING (true);
-
-DROP POLICY IF EXISTS party_all ON parties;
-CREATE POLICY party_all ON parties FOR ALL USING (true);
-
-DROP POLICY IF EXISTS ans_ins ON answers;
-CREATE POLICY ans_ins ON answers FOR INSERT WITH CHECK (user_id = auth_uid());
-
-DROP POLICY IF EXISTS ans_sel ON answers;
-CREATE POLICY ans_sel ON answers FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS mod_sel ON modalities;
-CREATE POLICY mod_sel ON modalities FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS tem_sel ON templates;
-CREATE POLICY tem_sel ON templates FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS vote_ins ON votes;
-CREATE POLICY vote_ins ON votes FOR INSERT WITH CHECK (user_id = auth_uid());
-
-DROP POLICY IF EXISTS vote_sel ON votes;
-CREATE POLICY vote_sel ON votes FOR SELECT USING (true);
+-- Privilegis mínims del rol de l'aplicació.
+GRANT USAGE ON SCHEMA public TO captionit_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rooms, players, sessions, parties, rounds, answers, votes TO captionit_app;
+GRANT SELECT ON modalities, templates TO captionit_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO captionit_app;

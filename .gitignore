@@ -3,5 +3,6 @@
 !.env.example
 node_modules
 dist
+backend/target
 *.log
 .DS_Store

@@ -1,55 +1,56 @@
 # CaptionIt
 
-CaptionIt is a real-time multiplayer party game. Players join a room, respond to a prompt or caption an image, then vote for their favorite answers.
+CaptionIt és un joc de festa multijugador en temps real: els jugadors entren en una sala, responen a una frase o imatge, voten les respostes dels altres i sumen punts fins al podi final.
 
-## Run locally with Docker Compose
+## Arquitectura (Opció B)
 
-### Requirements
+- **Backend propi:** Java 25 + Spring Boot 4.2.1 (`backend/`). Exposa una API REST sota `/captionit/api/*`, calcula les fases i la puntuació al servidor i publica esdeveniments SSE per sala.
+- **Sessions:** cada jugador rep una cookie `captionit_session` `HttpOnly`, `Secure`, `SameSite=Lax` i `Path=/captionit`. A PostgreSQL només es desa el hash SHA-256 del token.
+- **Base de dades:** PostgreSQL 17. El rol d'aplicació `captionit_app` té permisos mínims, RLS activat i cap accés anònim. No es despleguen PostgREST, `anon`, `authenticator`, JWT, Swagger ni pgAdmin.
+- **Temps real:** SSE autenticat i filtrat per sala (`/captionit/api/events`). Els esdeveniments només porten el nom i `{}`; cada client refresca el seu estat amb la cookie de sessió.
+- **Frontend:** Vite multi-pàgina amb `base: '/captionit/'` (`frontend/`). Totes les crides són de mateix origen a `/captionit/api/*`.
+- **Producció al homelab:** `https://amartorells.duckdns.org/captionit/` (Caddy públic → `captionit-web` i `captionit-api`). La ruta LAN `http://captionit.homelab:8080` només redirigeix a HTTPS.
 
-- Docker Desktop with Docker Compose v2
-- Git
+## Executar en local amb Docker Compose
 
-### Start the app
+Requisits: Docker Desktop amb Docker Compose v2 i Git.
 
-1. Clone the repository and enter the project folder:
+1. Clona el repositori i entra-hi:
 
    ```sh
    git clone https://github.com/Andreu-Martorell-Serra/CaptionIt.git
    cd CaptionIt
    ```
 
-2. Create your local environment file:
+2. Crea el fitxer d'entorn local:
 
    ```sh
    cp .env.example .env
    ```
 
-   Replace the sample values in `.env` before starting. Use separate random secrets (for example, generate URL-safe values with `openssl rand -hex 32`). The PostgreSQL password must contain only URL-safe characters because it is embedded in the PostgREST connection URL. Keep `.env` private; it is excluded from Git.
+   Substitueix els dos valors d'exemple per secrets aleatoris diferents (per exemple, `openssl rand -hex 32`). `POSTGRES_PASSWORD` és del superusuari local i `CAPTIONIT_APP_PASSWORD` és del rol `captionit_app`. Mantén `.env` privat; Git l'ignora.
 
-3. Build and start the services:
+3. Construeix i aixeca els serveis:
 
    ```sh
    docker compose up --build -d
    ```
 
-4. Open the game at <http://localhost:5173>.
+4. Obre el joc a <http://localhost:5173/captionit/>.
 
-The database initialization scripts run only when PostgreSQL creates a new data volume. For a fresh installation, Docker Compose creates the volume automatically. Existing data volumes are not migrated automatically; back up existing data before changing credentials or database setup.
+Els scripts de `backend/initdb/` només s'executen quan PostgreSQL crea un volum nou. En una instal·lació existent no es migren automàticament: fes una còpia abans de canviar credencials o l'esquema.
 
-## Local service addresses
+## Adreces locals
 
-| Service | Address |
+| Servei | Adreça |
 | --- | --- |
-| Game | <http://localhost:5173> |
-| PostgREST API | <http://localhost:3000> |
-| Server-Sent Events API | <http://localhost:3001> |
-| Swagger UI | <http://localhost:8084> |
-| pgAdmin | <http://localhost:8083> |
+| Joc (Vite) | <http://localhost:5173/captionit/> |
+| API Java | <http://localhost:8080/captionit/api/health> |
 | PostgreSQL | `localhost:5432` |
 
-All published ports bind to localhost and are intended for local development. This Compose configuration is not a production deployment: it does not provide production authentication, HTTPS, backups, or deployment-grade secret management. Do not expose these services to the public internet as-is.
+Tots els ports publicats s'enllacen a `127.0.0.1` i són només per a desenvolupament. Aquesta configuració no inclou HTTPS, backups ni gestió de secrets de producció.
 
-## Useful commands
+## Ordres útils
 
 ```sh
 docker compose ps
@@ -57,11 +58,11 @@ docker compose logs -f
 docker compose down
 ```
 
-Stopping the services does not remove the database volume.
+Aturar els serveis no esborra el volum de la base de dades.
 
-## Frontend development without Docker
+## Desenvolupament del frontend sense Docker
 
-The frontend requires Node.js 22.12 or newer:
+El frontend requereix Node.js 22.12 o superior. El backend ha d'escoltar a `http://localhost:8080` (amb el context `/captionit`):
 
 ```sh
 cd frontend
@@ -69,13 +70,28 @@ npm ci
 npm run dev
 ```
 
-When running only the frontend this way, start the database, PostgREST, and SSE services separately, or keep the Compose stack running.
+Vite serveix el joc a <http://localhost:5173/captionit/> i reenvia `/captionit/api/*` cap al backend. Es pot canviar el destí amb `VITE_PROXY_TARGET`.
 
-## Game flow
+Per al backend cal JDK 25 i Maven 3.9+:
 
-- Create a room and configure the game mode, rounds, player limit, and round duration.
-- Players submit answers privately.
-- Players vote for answers written by someone else.
-- Scores are shown after each round, followed by a final podium.
+```sh
+cd backend
+mvn test
+mvn spring-boot:run
+```
 
-Phrase and image prompts are loaded from `backend/initdb/07-content.sql`.
+## Flux de joc
+
+- Crea una sala i configura la modalitat, les rondes, el límit de jugadors i la durada.
+- Els jugadors envien respostes privades.
+- Els jugadors voten respostes escrites per una altra persona.
+- Es mostren les puntuacions de la ronda i, al final, el podi.
+- Els reptes de frase i imatge surten de `backend/initdb/07-content.sql`.
+
+## Seguretat i operació
+
+- Validació d'entrades, límit de cos de 16 KB, rate limit per IP (600 peticions/minut i 60/minut per crear sala o unir-s'hi), capçaleres de seguretat i cookies sense accés des de JavaScript.
+- Les comprovacions de pertinença a la sala, amfitrió, fase, torn i vot es fan sempre al servidor.
+- Les connexions SSE estan autenticades, es tanquen quan la sala s'esborra i tenen un màxim per usuari.
+- Les sessions caducades es netegen periòdicament; els vots també tenen una salvaguarda a PostgreSQL.
+- No exposar mai el port 8080 del backend directament a Internet: en producció només hi ha d'arribar Caddy.

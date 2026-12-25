@@ -1,0 +1,79 @@
+server:
+  port: 8080
+  server-header: ""
+  servlet:
+    context-path: /captionit
+    encoding:
+      enabled: true
+      force: true
+    session:
+      cookie:
+        http-only: true
+  tomcat:
+    max-http-form-post-size: 0
+    max-swallow-size: 1MB
+    max-http-response-header-size: 8KB
+    threads:
+      max: 32
+      min-spare: 2
+    accept-count: 50
+    connection-timeout: 10s
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+    include-binding-errors: never
+    whitelabel:
+      enabled: false
+  shutdown: graceful
+
+spring:
+  application:
+    name: captionit-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/captionit}
+    username: ${DB_USERNAME:captionit_app}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: captionit-db
+      maximum-pool-size: 8
+      minimum-idle: 1
+      connection-timeout: 5000
+      idle-timeout: 300000
+      max-lifetime: 1800000
+  web:
+    resources:
+      add-mappings: false
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
+  main:
+    banner-mode: off
+  lifecycle:
+    timeout-per-shutdown-phase: 15s
+
+app:
+  cookie-name: captionit_session
+  cookie-path: /captionit
+  # Sempre true darrere HTTPS (producció). Només false en desenvolupament local.
+  cookie-secure: true
+  session-max-age-seconds: 86400
+  # Confia en X-Real-IP/X-Forwarded-For només darrere del proxy Caddy.
+  trust-proxy: true
+  body-limit-bytes: 16384
+  vote-seconds: 30
+  ranking-seconds: 5
+  start-countdown-seconds: 3
+  max-sessions-per-user: 8
+  max-requests-per-minute: 600
+  max-join-requests-per-minute: 60
+
+logging:
+  level:
+    root: INFO
+    com.captionit: INFO
+    org.apache.catalina: WARN
+    com.zaxxer.hikari: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level %logger{36} - %msg%n"

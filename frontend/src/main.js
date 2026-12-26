@@ -188,8 +188,8 @@ function renderPrompt(container, content) {
         container.replaceChildren(image);
     } else {
         const prompt = document.createElement('div');
-        prompt.className = 'text-3xl sm:text-5xl font-bold text-white text-center';
-        prompt.textContent = content;
+        prompt.className = 'break-words px-2 text-2xl font-bold text-white text-center sm:text-4xl md:text-5xl';
+        prompt.textContent = t(content);
         container.replaceChildren(prompt);
     }
 }
